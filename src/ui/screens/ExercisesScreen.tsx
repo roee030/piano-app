@@ -4,7 +4,7 @@ import { useStore } from '../hooks';
 import { PREDEFINED } from '../../core/generator/predefined';
 import { KEY_OPTIONS, keyName, SCALE_LABELS, ScaleType } from '../../core/music/keys';
 import { midiToName, MIDI_A0, MIDI_C8 } from '../../core/music/pitch';
-import { DURATION_LABELS, DurationCode, AccidentalAmount, AccidentalType, GeneratorConfig, NoteRange, Texture, HandSelection } from '../../core/model/types';
+import { DURATION_LABELS, DurationCode, AccidentalAmount, AccidentalKey, AccidentalType, GeneratorConfig, NoteRange, Texture, HandSelection } from '../../core/model/types';
 import { Piano } from '../piano/Piano';
 
 /** Upper bound on lines in one generated exercise (keeps engraving fast). */
@@ -17,6 +17,63 @@ const TIMES = [
   { beats: 2, beatType: 4 },
   { beats: 6, beatType: 8 },
 ];
+
+const BLACK_KEYS: { pc: AccidentalKey['pc']; sharp: string; flat: string; after: number }[] = [
+  { pc: 1, sharp: 'C♯', flat: 'D♭', after: 0 },
+  { pc: 3, sharp: 'D♯', flat: 'E♭', after: 1 },
+  { pc: 6, sharp: 'F♯', flat: 'G♭', after: 3 },
+  { pc: 8, sharp: 'G♯', flat: 'A♭', after: 4 },
+  { pc: 10, sharp: 'A♯', flat: 'B♭', after: 5 },
+];
+const WHITE_NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+
+export const accidentalKeyName = (k: AccidentalKey) => {
+  const b = BLACK_KEYS.find((x) => x.pc === k.pc)!;
+  return k.alter === 1 ? b.sharp : b.flat;
+};
+
+/** One octave of black keys to click: once for the sharp, twice for the flat, a third time to remove. */
+function AccidentalKeyPicker({ value, onChange, outOfRange }: { value: AccidentalKey[]; onChange: (v: AccidentalKey[]) => void; outOfRange: (k: AccidentalKey) => boolean }) {
+  const cycle = (pc: AccidentalKey['pc']) => {
+    const cur = value.find((k) => k.pc === pc);
+    const rest = value.filter((k) => k.pc !== pc);
+    if (!cur) onChange([...rest, { pc, alter: 1 }]);
+    else if (cur.alter === 1) onChange([...rest, { pc, alter: -1 }]);
+    else onChange(rest);
+  };
+  const missing = value.filter(outOfRange);
+  return (
+    <div className="grid" style={{ gap: 8 }}>
+      <div className="acc-picker" role="group" aria-label="Choose the sharps and flats to practice">
+        {WHITE_NAMES.map((n) => <div key={n} className="acc-white"><span>{n}</span></div>)}
+        {BLACK_KEYS.map((b) => {
+          const sel = value.find((k) => k.pc === b.pc);
+          return (
+            <button
+              key={b.pc}
+              className={`acc-black ${sel ? 'on' : ''}`}
+              style={{ left: `calc(${((b.after + 1) / 7) * 100}% - 18px)` }}
+              onClick={() => cycle(b.pc)}
+              aria-pressed={!!sel}
+              title={`${b.sharp} / ${b.flat}`}
+            >
+              {sel ? accidentalKeyName(sel) : ''}
+            </button>
+          );
+        })}
+      </div>
+      <div className="muted" style={{ fontSize: 12 }}>
+        Click a black key once for the sharp, twice for the flat, and a third time to remove it.
+        {value.length > 0 && <> Practicing: <b>{value.map(accidentalKeyName).join(', ')}</b>.</>}
+      </div>
+      {missing.length > 0 && (
+        <div className="muted" style={{ fontSize: 12, color: 'var(--warn, #d97706)' }}>
+          {missing.map(accidentalKeyName).join(', ')} {missing.length > 1 ? 'are' : 'is'} outside your note range, so {missing.length > 1 ? 'they' : 'it'} won't appear. Widen the range to include {missing.length > 1 ? 'them' : 'it'}.
+        </div>
+      )}
+    </div>
+  );
+}
 
 function RangePicker({ label, hand, value, onChange }: { label: string; hand: 'L' | 'R'; value: NoteRange; onChange: (r: NoteRange) => void }) {
   const last = useStore(app.lastNoteOn);
@@ -57,6 +114,15 @@ export function ExercisesScreen() {
   const [draft, setDraft] = useState<GeneratorConfig>(cfg);
   const set = (p: Partial<GeneratorConfig>) => setDraft((d) => ({ ...d, ...p }));
   const accidentals = draft.accidentals ?? 'none';
+  // A chosen key can appear only if a practiced hand's range contains it
+  const keyUnreachable = (k: AccidentalKey) => {
+    const hands = draft.hands === 'both' ? ['L', 'R'] : [draft.hands];
+    return !hands.some((h) => {
+      const r = h === 'L' ? draft.leftRange : draft.rightRange;
+      for (let m = Math.min(r.low, r.high); m <= Math.max(r.low, r.high); m++) if (m % 12 === k.pc) return true;
+      return false;
+    });
+  };
   const perLine = draft.measuresPerLine ?? 4;
   const lines = Math.ceil(draft.measures / perLine);
   const setLines = (n: number) => {
@@ -137,11 +203,17 @@ export function ExercisesScreen() {
             <div className="field">
               <label>Accidental type</label>
               <div className="seg">
-                {(['sharps', 'flats', 'both'] as AccidentalType[]).map((a) => (
-                  <button key={a} disabled={accidentals === 'none' || draft.scale === 'chromatic'} className={(draft.accidentalType ?? 'both') === a ? 'active' : ''} onClick={() => set({ accidentalType: a })}>{a === 'sharps' ? '♯ Sharps' : a === 'flats' ? '♭ Flats' : 'Both'}</button>
+                {(['sharps', 'flats', 'both', 'chosen'] as AccidentalType[]).map((a) => (
+                  <button key={a} disabled={accidentals === 'none' || draft.scale === 'chromatic'} className={(draft.accidentalType ?? 'both') === a ? 'active' : ''} onClick={() => set({ accidentalType: a })}>{a === 'sharps' ? '♯ Sharps' : a === 'flats' ? '♭ Flats' : a === 'both' ? 'Both' : 'Choose keys'}</button>
                 ))}
               </div>
             </div>
+            {draft.accidentalType === 'chosen' && accidentals !== 'none' && draft.scale !== 'chromatic' && (
+              <div className="field full">
+                <label>Sharps and flats to practice</label>
+                <AccidentalKeyPicker value={draft.accidentalKeys ?? []} onChange={(v) => set({ accidentalKeys: v })} outOfRange={keyUnreachable} />
+              </div>
+            )}
             <div className="field">
               <label>Time signature</label>
               <div className="seg">

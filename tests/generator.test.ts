@@ -170,4 +170,16 @@ describe('Extra accidentals', () => {
     expect(shown.some((a) => a === '#' || a === 'b')).toBe(true);
     expect(toMusicXML(generateExercise(c))).toMatch(/<alter>-?1<\/alter>/);
   });
+
+  it('uses only the chosen keys, and each chosen key at least once', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const c = cfg({ seed, rightRange: { low: 60, high: 72 }, accidentals: 'few', accidentalType: 'chosen', accidentalKeys: [{ pc: 6, alter: 1 }, { pc: 10, alter: -1 }] });
+      const acc = pitches(c).filter((p) => p.alter !== 0).map((p) => `${p.step}${p.alter > 0 ? '#' : 'b'}`);
+      expect(acc.every((n) => n === 'F#' || n === 'Bb')).toBe(true);
+      expect(acc).toContain('F#');
+      expect(acc).toContain('Bb');
+    }
+    expect(pitches(cfg({ accidentals: 'many', accidentalType: 'chosen', accidentalKeys: [] })).every((p) => p.alter === 0)).toBe(true);
+  });
 });
+

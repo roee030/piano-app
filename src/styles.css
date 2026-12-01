@@ -344,3 +344,12 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .stepper { display: flex; gap: 6px; align-items: center; }
 .stepper .input { width: 72px; text-align: center; }
 .stepper .btn { min-width: 38px; justify-content: center; font-size: 16px; }
+
+.acc-picker { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 120px; max-width: 420px; }
+.acc-white { border: 1px solid var(--border-strong); border-right: 0; background: #f4f1ea; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; color: #8a8478; font-size: 12px; font-weight: 600; }
+.acc-white:first-child { border-radius: 8px 0 0 8px; }
+.acc-white:last-child { border-right: 1px solid var(--border-strong); border-radius: 0 8px 8px 0; }
+.acc-black { position: absolute; top: 0; width: 36px; height: 72px; border: 0; border-radius: 0 0 6px 6px; background: #1d1b17; color: #fff; cursor: pointer; font-weight: 700; font-size: 13px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.35); transition: background 0.15s; }
+.acc-black:hover { background: #3a362f; }
+.acc-black.on { background: var(--accent); }
+.acc-black:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

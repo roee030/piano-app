@@ -68,7 +68,12 @@ export interface NoteRange {
 export type Texture = 'single' | 'mixed' | 'chords';
 
 export type AccidentalAmount = 'none' | 'few' | 'many';
-export type AccidentalType = 'sharps' | 'flats' | 'both';
+export type AccidentalType = 'sharps' | 'flats' | 'both' | 'chosen';
+/** A black key chosen for practice, by pitch class (1 = C#/Db … 10 = A#/Bb) and spelling. */
+export interface AccidentalKey {
+  pc: 1 | 3 | 6 | 8 | 10;
+  alter: 1 | -1;
+}
 
 export interface GeneratorConfig {
   hands: HandSelection;
@@ -85,6 +90,8 @@ export interface GeneratorConfig {
   accidentals?: AccidentalAmount;
   /** Which accidentals to add. Default 'both'. */
   accidentalType?: AccidentalType;
+  /** The keys used when accidentalType is 'chosen', e.g. F# and Bb */
+  accidentalKeys?: AccidentalKey[];
   durations: DurationCode[];
   texture: Texture;
   difficulty: 1 | 2 | 3 | 4 | 5;

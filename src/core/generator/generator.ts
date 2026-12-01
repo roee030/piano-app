@@ -185,23 +185,56 @@ function addAccidentals(rng: Rng, voices: Voice[], hand: Hand, cfg: GeneratorCon
   const low = Math.min(range.low, range.high);
   const high = Math.max(range.low, range.high);
   const type = cfg.accidentalType ?? 'both';
+  const chosen = type === 'chosen' ? cfg.accidentalKeys ?? [] : null;
+  if (chosen && chosen.length === 0) return;
   const alters = type === 'sharps' ? [1] : type === 'flats' ? [-1] : [1, -1];
+  const allowed = (midi: number, alter: number) =>
+    !chosen || chosen.some((k) => k.alter === alter && ((midi % 12) + 12) % 12 === k.pc);
 
   const sounding = voices.flatMap((v) => v.groups).filter((g) => g.pitches.length > 0);
   const options = sounding.slice(1, -1).map((group) => ({
     group,
     choices: group.pitches.flatMap((p, i) => (p.alter !== 0 ? [] : alters.map((alter) => ({ i, pitch: { ...p, alter } })))).filter(({ i, pitch }) => {
       const midi = pitchToMidi(pitch);
-      return isBlackKey(midi) && midi >= low && midi <= high
+      return isBlackKey(midi) && allowed(midi, pitch.alter) && midi >= low && midi <= high
         && group.pitches.every((q, j) => j === i || pitchToMidi(q) !== midi);
     }),
   })).filter((o) => o.choices.length > 0);
 
-  let remaining = Math.min(options.length, Math.max(1, Math.round(sounding.length * share)));
-  while (remaining-- > 0) {
-    const [{ group, choices }] = options.splice(rng.int(0, options.length - 1), 1);
-    const c = rng.pick(choices);
+  const apply = (optIndex: number, c: (typeof options)[number]['choices'][number]) => {
+    const [{ group }] = options.splice(optIndex, 1);
     group.pitches = group.pitches.map((p, i) => (i === c.i ? c.pitch : p)).sort((a, b) => pitchToMidi(a) - pitchToMidi(b));
+  };
+  let remaining = Math.min(options.length, Math.max(1, Math.round(sounding.length * share)));
+  // Every chosen key appears at least once when the range allows it
+  for (const k of chosen ?? []) {
+    const fits = (c: (typeof options)[number]['choices'][number]) => c.pitch.alter === k.alter && ((pitchToMidi(c.pitch) % 12) + 12) % 12 === k.pc;
+    const matching = options.map((o, i) => ({ i, c: o.choices.filter(fits) })).filter((x) => x.c.length > 0);
+    if (remaining <= 0) continue;
+    if (matching.length) {
+      const m = rng.pick(matching);
+      apply(m.i, rng.pick(m.c));
+    } else {
+      // No neighbouring natural in this melody: move one single note to the
+      // nearest copy of the chosen key in range instead.
+      const targets: number[] = [];
+      for (let m = low; m <= high; m++) if (m % 12 === k.pc) targets.push(m);
+      const singles = sounding.slice(1, -1).filter((g) => g.pitches.length === 1 && g.pitches[0].alter === 0);
+      if (!targets.length || !singles.length) continue;
+      const g = rng.pick(singles);
+      const from = pitchToMidi(g.pitches[0]);
+      const target = targets.reduce((best, m) => (Math.abs(m - from) < Math.abs(best - from) ? m : best));
+      const natural = target - k.alter;
+      const step = (['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'] as const)[natural % 12];
+      g.pitches = [{ step, alter: k.alter, octave: Math.floor(natural / 12) - 1 }];
+      const oi = options.findIndex((o) => o.group === g);
+      if (oi >= 0) options.splice(oi, 1);
+    }
+    remaining--;
+  }
+  while (remaining-- > 0 && options.length) {
+    const oi = rng.int(0, options.length - 1);
+    apply(oi, rng.pick(options[oi].choices));
   }
 }
 
