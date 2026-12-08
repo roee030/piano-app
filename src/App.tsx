@@ -6,11 +6,15 @@ import { ExercisesScreen } from './ui/screens/ExercisesScreen';
 import { ProgressScreen } from './ui/screens/ProgressScreen';
 import { TutorScreen } from './ui/screens/TutorScreen';
 import { MidiScreen } from './ui/screens/MidiScreen';
+import { SongsScreen } from './ui/screens/SongsScreen';
+import { SingScreen } from './ui/screens/SingScreen';
 import { DevSimulator } from './dev/DevSimulator';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'practice', label: 'Practice' },
   { id: 'exercises', label: 'Exercises' },
+  { id: 'songs', label: 'Songs' },
+  { id: 'sing', label: 'Sing' },
   { id: 'progress', label: 'Progress' },
   { id: 'tutor', label: 'AI tutor' },
   { id: 'midi', label: 'MIDI' },
@@ -61,6 +65,8 @@ export default function App() {
       <main className="main">
         {view === 'practice' && <PracticeScreen />}
         {view === 'exercises' && <ExercisesScreen />}
+        {view === 'songs' && <SongsScreen />}
+        {view === 'sing' && <SingScreen />}
         {view === 'progress' && <ProgressScreen />}
         {view === 'tutor' && <TutorScreen />}
         {view === 'midi' && <MidiScreen />}

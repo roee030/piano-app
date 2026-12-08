@@ -40,10 +40,15 @@ src/
     notation/                VexFlow renderer plus an SVG overlay for cursor and state highlights
     piano/                   virtual keyboard
   audio/                     metronome (WebAudio)
+  lib/
+    audio/                   pitchMath, YIN pitchDetector (+ smoothing, mic capture), vocalTrainer, shared PianoSynth
+    midi/                    midiParser (@tonejs/midi), starterSongs, duetEngine (Wait-For-Me), useWebMidi hook
 server/tutor.ts              AI Tutor endpoint (Anthropic SDK, server side only, so the key never reaches the browser)
 ```
 
 The flow is: MIDI bytes → `MidiInputProcessor` → `PracticeEngine.noteOn/noteOff` (synchronous and deterministic) → an immutable snapshot → React render. The AI is never on this path.
+
+The Songs and Sing screens claim the MIDI key events through `app.claimNotes()` while they are mounted (the practice engine pauses meanwhile), so they share the same device connection. `DuetEngine` and `VocalTrainer` take the time as an argument and hold no DOM state, so they are tested like the practice engine. Each screen closes its AudioContext, microphone stream, animation frame loop and listeners when it unmounts.
 
 ## 3. Libraries
 
@@ -51,6 +56,7 @@ The flow is: MIDI bytes → `MidiInputProcessor` → `PracticeEngine.noteOn/note
 - **MIDI: the native Web MIDI API.** It is small and well defined, and a wrapper (for example WebMidi.js) would hide the timestamp and port-state details we need for diagnostics and latency measurement.
 - **UI: React 19 and Vite.**
 - **Tests: Vitest.**
+- **MIDI files: `@tonejs/midi`** for parsing uploaded `.mid` files.
 - **AI: `@anthropic-ai/sdk`**, called from the dev/preview server middleware.
 
 ## 4. Data model (source of truth)

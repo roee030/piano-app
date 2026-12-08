@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { isBlackKey, midiToName, MIDI_A0, MIDI_C8 } from '../../core/music/pitch';
 import type { Hand } from '../../core/model/types';
 
@@ -23,10 +23,17 @@ export interface PianoProps {
   labels: 'c-only' | 'all' | 'none';
   onRendered?: () => void;
   compact?: boolean;
+  /** Makes the keys playable with the mouse or touch */
+  onPress?: (midi: number) => void;
+  onRelease?: (midi: number) => void;
+  /** Keys to flash red with a shake (a wrong note), keyed by when it happened so it replays */
+  flash?: Map<number, number>;
 }
 
 /** Virtual piano. Its key states come only from MIDI events and the engine snapshot. */
-export function Piano({ low = MIDI_A0, high = MIDI_C8, expected, names, satisfied, held, wrong, upcoming, heat, labels, onRendered, compact }: PianoProps) {
+export function Piano({ low = MIDI_A0, high = MIDI_C8, expected, names, satisfied, held, wrong, upcoming, heat, labels, onRendered, compact, onPress, onRelease, flash }: PianoProps) {
+  const pressed = useRef(new Set<number>());
+  const interactive = !!onPress;
   useLayoutEffect(() => {
     onRendered?.();
   });
@@ -69,11 +76,27 @@ export function Piano({ low = MIDI_A0, high = MIDI_C8, expected, names, satisfie
     const showLabel = !black && (labels === 'all' || (labels === 'c-only' && m % 12 === 0) || (!!exp && !compact));
     return (
       <div
-        key={m}
-        className={`key ${black ? 'black' : 'white'} ${state} ${handCls} ${upcoming?.has(m) && !exp ? 'upcoming' : ''} ${h ? 'heat' : ''}`}
+        key={flash?.has(m) ? `${m}-${flash.get(m)}` : m}
+        className={`key ${black ? 'black' : 'white'} ${state} ${handCls} ${upcoming?.has(m) && !exp ? 'upcoming' : ''} ${h ? 'heat' : ''} ${flash?.has(m) ? 'is-flash' : ''}`}
         style={style}
         data-midi={m}
         title={name}
+        {...(interactive
+          ? {
+              role: 'button',
+              'aria-label': name,
+              onPointerDown: (e: React.PointerEvent) => {
+                e.preventDefault();
+                (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+                pressed.current.add(m);
+                onPress!(m);
+              },
+              onPointerUp: () => { if (pressed.current.delete(m)) onRelease?.(m); },
+              onPointerLeave: () => { if (pressed.current.delete(m)) onRelease?.(m); },
+              // Sliding onto a key while the button is down plays it (glissando)
+              onPointerEnter: (e: React.PointerEvent) => { if (e.buttons & 1) { pressed.current.add(m); onPress!(m); } },
+            }
+          : {})}
       >
         {exp && <span className="key-dot" />}
         {showLabel && <span className={`key-label ${exp ? 'strong' : ''}`}>{name}</span>}
@@ -83,7 +106,7 @@ export function Piano({ low = MIDI_A0, high = MIDI_C8, expected, names, satisfie
   };
 
   return (
-    <div className={`piano ${compact ? 'compact' : ''}`} style={{ ['--white-count' as string]: W }} role="img" aria-label="Virtual piano keyboard">
+    <div className={`piano ${compact ? 'compact' : ''} ${interactive ? 'interactive' : ''}`} style={{ ['--white-count' as string]: W }} role={interactive ? 'group' : 'img'} aria-label={interactive ? 'Playable piano keyboard' : 'Virtual piano keyboard'}>
       <div className="piano-keys">
         {keys.whites.map(render)}
         {Array.from({ length: keys.hi - keys.lo + 1 }, (_, i) => keys.lo + i).filter(isBlackKey).map(render)}

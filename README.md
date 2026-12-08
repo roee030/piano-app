@@ -9,7 +9,7 @@ A web app that listens to a physical MIDI keyboard, shows real sheet music on a 
 ```powershell
 npm install
 npm run dev          # http://localhost:5173 (localhost counts as a secure context for Web MIDI)
-npm test             # 65 automated tests with simulated MIDI
+npm test             # 94 automated tests with simulated MIDI and audio
 npm run build        # type-check and production build
 ```
 
@@ -36,6 +36,16 @@ npm run build        # type-check and production build
   - Hand assignment comes from the score. A shared unison needs only one key press.
 - **Controls**: start/pause/resume, restart, previous/next measure, loop measures, repeat mistakes (a drill exercise of only the measures with mistakes), reset progress, BPM, and hand selection.
 - **Progress**: an end-of-exercise report (accuracy, first-try accuracy, by hand, most-missed notes, hardest spots, timing) with practice suggestions you can apply in one click. Local history, a trend chart, and a heat-map keyboard of mistakes.
+- **Songs ("Wait-For-Me" duet mode)**:
+  - Drop in any `.mid`/`.midi` file, or start with one of three built-in starter songs. Files are parsed in the browser with `@tonejs/midi`.
+  - Assign each track to the right hand, the left hand or mute, or split a one-track file at a chosen key (C4 by default). Play the right hand, the left hand or both.
+  - The app plays the other part. Falling notes line up with the on-screen keys; at each of your notes the music stops until you play the right keys (a chord needs all its keys held). Wrong keys flash red.
+  - Tempo 50–125%, A–B bar loop, metronome, Skip note, and an end summary (accuracy, mistakes, average reaction time).
+  - Input from a MIDI keyboard, clicks on the on-screen piano, or the computer keyboard (A W S E D F T G Y H U J K…, Z/X change the octave).
+- **Sing ("Play & Sing" pitch trainer)**:
+  - Pick a target note from the piano, the computer keyboard, a MIDI keyboard, or "Listen to my piano" (the microphone locks onto a note held steady for 600 ms, then chimes).
+  - Microphone pitch detection with YIN, a noise gate, and median + EMA smoothing. A tuner meter (green within ±15 cents, amber up to ±35 with an arrow telling you which way to go, red beyond), a 5-second pitch graph, and a ring that fills while you hold the note in tune for 1.2 s.
+  - Streak counter, auto-advance through a scale in your vocal range, an octave-agnostic option, and a clearly labelled voice simulator for trying it without a microphone.
 - **AI tutor**: Claude (`claude-opus-5-5`), streamed through a server-side endpoint (`server/tutor.ts`) so the API key never reaches the browser. If you agree, it gets your practice summary as context. It is never involved in note recognition.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the research, architecture, data model, roadmap and risks, and [docs/TESTING.md](docs/TESTING.md) for the test matrix and the **hardware test protocol**.
@@ -46,4 +56,4 @@ Every push to `main` runs the tests, builds the app and publishes it to GitHub P
 
 ## Status
 
-All automated tests pass using simulated MIDI. **I have not tested it with a physical keyboard yet.** Follow the hardware protocol in `docs/TESTING.md` before relying on the MIDI functionality.
+All automated tests pass using simulated MIDI and synthesized audio. **I have not tested it with a physical keyboard or a real microphone yet.** Follow the hardware protocol in `docs/TESTING.md` before relying on the MIDI functionality.

@@ -63,7 +63,17 @@ export interface UiPrefs {
   metronomeInWait: boolean;
 }
 
-export type View = 'practice' | 'exercises' | 'progress' | 'tutor' | 'midi';
+export type View = 'practice' | 'exercises' | 'songs' | 'sing' | 'progress' | 'tutor' | 'midi';
+
+/** A key event handed to a screen that has claimed the keyboard (see `claimNotes`). */
+export interface NoteSinkEvent {
+  type: 'on' | 'off';
+  midi: number;
+  velocity: number;
+  /** performance.now() time base, ms */
+  time: number;
+  deviceId: string;
+}
 
 const SETTINGS_KEY = 'pianotutor.settings.v1';
 const CONFIG_KEY = 'pianotutor.genconfig.v1';
@@ -102,6 +112,7 @@ export class AppController {
   private pendingLatency = new Map<number, number>();
   private diagDirty = false;
   private lastCompletedVersion = -1;
+  private noteSink: ((e: NoteSinkEvent) => void) | null = null;
 
   constructor() {
     const procOpts = loadJSON<ProcessorOptions>(PROC_KEY, DEFAULT_PROCESSOR_OPTIONS);
@@ -136,6 +147,21 @@ export class AppController {
   }
 
   // ------------------------------------------------------------------ MIDI
+
+  /**
+   * Route MIDI keys to a screen (Songs, Sing) instead of the practice engine,
+   * which is paused meanwhile. Returns a function that gives the keys back.
+   */
+  claimNotes(sink: (e: NoteSinkEvent) => void): () => void {
+    const s = this.engine.getSnapshot().state;
+    if (s === 'playing' || s === 'countIn') this.engine.pause('user', performance.now());
+    // Keys already down belong to the previous owner
+    for (const ev of this.processor.releaseAll(performance.now())) this.dispatch(ev);
+    this.noteSink = sink;
+    return () => {
+      if (this.noteSink === sink) this.noteSink = null;
+    };
+  }
 
   async initMidi() {
     const m = this.midiManager;
@@ -199,13 +225,15 @@ export class AppController {
     const rawHex = raw ? Array.from(raw, (b) => b.toString(16).padStart(2, '0')).join(' ') : '—';
     switch (ev.type) {
       case 'noteOn':
-        this.engine.noteOn(ev.midi, ev.velocity, ev.timestamp);
+        if (this.noteSink) this.noteSink({ type: 'on', midi: ev.midi, velocity: ev.velocity, time: ev.timestamp, deviceId: ev.deviceId });
+        else this.engine.noteOn(ev.midi, ev.velocity, ev.timestamp);
         this.trackRange(ev.midi);
         this.lastNoteOn.set({ midi: ev.midi, at: ev.timestamp, velocity: ev.velocity });
         this.log({ at: ev.timestamp, device: ev.deviceId, raw: rawHex, kind: 'noteOn', text: `Note On  ${midiToName(ev.midi).padEnd(4)} (#${ev.midi}) vel ${ev.velocity} ch ${ev.channel + 1}${ev.synthetic ? ' [synthetic]' : ''}` });
         break;
       case 'noteOff':
-        this.engine.noteOff(ev.midi, ev.timestamp);
+        if (this.noteSink) this.noteSink({ type: 'off', midi: ev.midi, velocity: 0, time: ev.timestamp, deviceId: ev.deviceId });
+        else this.engine.noteOff(ev.midi, ev.timestamp);
         this.log({ at: ev.timestamp, device: ev.deviceId, raw: rawHex, kind: 'noteOff', text: `Note Off ${midiToName(ev.midi).padEnd(4)} (#${ev.midi})${ev.synthetic ? ' [synthetic]' : ''}` });
         break;
       case 'sustain':

@@ -6,7 +6,7 @@
 npm test
 ```
 
-The 65 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEngine` pipeline with raw MIDI bytes from a test-only simulated keyboard (`tests/helpers.ts`). The simulated keyboard is never imported by application code.
+The 94 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEngine` pipeline with raw MIDI bytes from a test-only simulated keyboard (`tests/helpers.ts`). The simulated keyboard is never imported by application code.
 
 | Acceptance criterion | Test(s) |
 |---|---|
@@ -25,6 +25,20 @@ The 65 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEn
 | 15. Repeated notes are separate events | "[AC15]…" (processor and engine) |
 | 16. MIDI disconnection | "[AC16]…" (connection manager reconnect, engine pause) |
 | 17. Reports reflect real results | "[AC17]…" |
+
+### Songs and Sing modules
+
+| Area | Tests |
+|---|---|
+| MIDI file parsing, hand assignment, split point, starter songs | `duet.test.ts`: "MIDI parsing" |
+| 30 ms chord grouping into wait steps | `duet.test.ts`: "Wait steps" |
+| Wait-For-Me engine: waits at my note, wrong notes, chords, fresh press for repeated notes, early notes, tempo, left-hand role, pause, skip, summary, A–B loop, metronome | `duet.test.ts`: "Wait-For-Me engine" |
+| Pitch math, YIN accuracy (within 3 cents, E2–C6), noise rejection, noise gate | `audio.test.ts`: "Pitch math", "YIN pitch detection" |
+| Smoothing (octave-jump rejection, note changes, silence) | `audio.test.ts`: "Pitch smoothing" |
+| Tuner zones, 1.2 s lock, dropout grace, octave-agnostic matching, streaks | `audio.test.ts`: "Vocal trainer" |
+| Listen to my piano: 600 ms steady-pitch lock | `audio.test.ts`: "Listen to my piano" |
+
+The pitch tests use synthesized voice-like tones, not recordings. A real microphone still needs a manual check: sing a held A4 against a reference tuner and compare the readings.
 
 ## 2. Hardware testing (required before calling MIDI "done")
 
