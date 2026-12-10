@@ -40,6 +40,27 @@ The 113 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeE
 | Audio transcription with the real Basic Pitch model: finds every played note, no invented keys, same notes as the library's own extraction, sensitivity, hand split | `transcribe.test.ts`: "Audio transcription…" |
 | Tempo estimate, quantizing, chord alignment, .mid export | `transcribe.test.ts`: "Tempo and quantizing" |
 | YouTube link validation, yt-dlp arguments, temp-file cleanup, cancelling, error messages (with a stand-in for yt-dlp) | `youtube.test.ts` |
+| Studio transcription server: arguments, progress events, errors, cancelling, settings and origin checks (with a stand-in for the worker) | `studio.test.ts` |
+| Studio worker: noise filter, pedal baking, tempo and quantizing, chords and trills, hand split, sung melody (a synthesized voice with vibrato and slides), command line | `scripts/test_transcribe_worker.py` (see below) |
+
+The Python tests are separate, because they need `npm run transcribe:setup`:
+
+```powershell
+scripts/.venv/Scripts/python scripts/test_transcribe_worker.py
+```
+
+Accuracy of the studio converter, measured once on a generated 64-second piece played by a General MIDI sound font (299 piano notes; a note counts when its pitch is right and it starts within 50 ms):
+
+| Recording | Setting | Notes found | Found notes that are right |
+|---|---|---|---|
+| Piano alone | Solo piano | 100% | 89% |
+| Piano, bass and drums | Solo piano (no separation) | 65% | 49% |
+| Piano, bass and drums | Full song mix | 94% | 58% |
+| The same notes on a guitar | Solo piano (basic-pitch took over) | 100% | 75% |
+
+The sung melody has no such table. On a synthesized voice without a band, all 107 notes were found and right. Mixed with the band, Demucs put more than half of that artificial voice in the wrong stem, so only 46% were found (96% of those right); this says little about real singers. On one real song, the notes match the voice's measured pitch 94% of the time, which checks the notes against the separated voice and not against a score.
+
+Real recordings will differ. These numbers have not been checked against a real piano.
 
 The pitch and transcription tests use synthesized voice-like tones, not recordings. A real microphone still needs a manual check: sing a held A4 against a reference tuner and compare the readings.
 

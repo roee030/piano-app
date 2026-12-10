@@ -10,7 +10,8 @@ export default defineConfig(({ mode }) => ({
   // GitHub Pages serves the app from /<repo>/, set by the deploy workflow
   base: process.env.PAGES_BASE ?? '/',
   plugins: [react(), tutorPlugin(), youtubePlugin(), ...(mode === 'https' ? [basicSsl()] : [])],
-  server: { port: 5173 },
+  // The Python environment has tens of thousands of files to watch
+  server: { port: 5173, watch: { ignored: ['**/scripts/.venv/**'] } },
   // VexFlow bundles its music fonts (~1 MB), so a single large chunk is expected
   build: { chunkSizeWarningLimit: 1600 },
   // Found at startup rather than when the transcription worker first runs,

@@ -9,13 +9,14 @@ A web app that listens to a physical MIDI keyboard, shows real sheet music on a 
 ```powershell
 npm install
 npm run dev          # http://localhost:5173 (localhost counts as a secure context for Web MIDI)
-npm test             # 113 automated tests with simulated MIDI and audio
+npm test             # 120 automated tests with simulated MIDI and audio
 npm run build        # type-check and production build
 ```
 
 - Use **desktop Chrome or Edge**. Web MIDI is not available in Safari.
 - To use the app from another device on the LAN: `npm run dev:https` (self-signed certificate).
 - **YouTube import (optional):** install [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org) and make sure both are on your `PATH` (or set `YT_DLP_PATH`). Without them, the app asks for an audio file instead.
+- **Studio-quality transcription (optional):** with Python 3.10+ and ffmpeg installed, run `npm run transcribe:setup` once. It installs PyTorch, Demucs, ByteDance's piano transcription model, librosa and basic-pitch into `scripts/.venv` (about 5 GB with an NVIDIA graphics card) and downloads the piano model. Without it, recordings are converted in the browser. To use another Python environment, set `TRANSCRIBE_PYTHON`.
 - **AI tutor (optional):** set `ANTHROPIC_API_KEY` before `npm run dev`, or enter your own key on the AI tutor screen. Without it, the tutor shows built-in offline lessons, and each performance report still gives recommendations, which are deterministic.
 
 ## What's inside
@@ -44,10 +45,15 @@ npm run build        # type-check and production build
   - Tempo 50–125%, A–B bar loop, metronome, Skip note, and an end summary (accuracy, mistakes, average reaction time).
   - Input from a MIDI keyboard, clicks on the on-screen piano, or the computer keyboard (A W S E D F T G Y H U J K…, Z/X change the octave).
 - **YouTube / Audio → MIDI** (a tab on the Songs screen):
-  - Drop an `.mp3`, `.wav`, `.m4a` or `.ogg` recording, or paste a YouTube link. Spotify's Basic Pitch model finds the notes in your browser, and the song loads straight into Wait-For-Me. You can save it as a `.mid` file.
-  - Notes are split at middle C into right and left hand. You can change the note sensitivity, the timing (as played, 1/16 or 1/8) and the tempo, and the song is rebuilt at once without analysing it again.
-  - Works best with solo piano. Expect a few missing or extra notes. The model only writes the score; judging what you play stays deterministic.
-  - YouTube links work only when the app runs on your own computer, because the hosted version has no server. Use videos you have the right to copy.
+  - Drop an `.mp3`, `.wav`, `.m4a` or `.ogg` recording, or paste a YouTube link. The song loads straight into Wait-For-Me, and you can save it as a `.mid` file.
+  - **Studio quality** (when the app runs on your computer and is set up as above):
+    - Source type: **Solo Piano / Tutorial**, or **Full Song Mix**, which first separates the singer, drums and bass from the other instruments with Demucs.
+    - In a full song, the right hand plays the **sung melody** (moved up by octaves if the voice is low), the left hand plays the instruments' lower part, and their upper part is a muted track you can turn on under Hands. Turn the setting off to share the instruments between both hands instead. Harmony singing and duets confuse it, because it follows one voice.
+    - ByteDance's piano model finds notes, velocities and sustain-pedal presses. basic-pitch takes over when the recording doesn't sound like a piano.
+    - The beat is tracked, notes are moved towards the sixteenth-note grid (**Rhythm snap**: Off, Light, Tight), the pedal can be baked into the note lengths, and each note is given to the hand that can best reach it. Changing these settings takes about a second.
+  - **In browser** (no setup, also on the hosted version): Spotify's Basic Pitch model finds the notes, which are split at middle C. You can change the note sensitivity, the timing (as played, 1/16 or 1/8) and the tempo, and the song is rebuilt at once without analysing it again.
+  - Works best with solo piano. Expect a few missing or extra notes, and many more from a full band. The models only write the score; judging what you play stays deterministic.
+  - YouTube links and studio quality work only when the app runs on your own computer, because the hosted version has no server. Use videos you have the right to copy.
 - **Sing ("Play & Sing" pitch trainer)**:
   - Pick a target note from the piano, the computer keyboard, a MIDI keyboard, or "Listen to my piano" (the microphone locks onto a note held steady for 600 ms, then chimes).
   - Microphone pitch detection with YIN, a noise gate, and median + EMA smoothing. A tuner meter (green within ±15 cents, amber up to ±35 with an arrow telling you which way to go, red beyond), a 5-second pitch graph, and a ring that fills while you hold the note in tune for 1.2 s.

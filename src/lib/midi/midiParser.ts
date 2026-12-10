@@ -6,7 +6,11 @@
  * notes to the right or left hand, either per track or, for a single-track
  * file, by a split point.
  */
-import { Midi } from '@tonejs/midi';
+import * as toneMidi from '@tonejs/midi';
+
+// The local server also parses files (server/transcribe.ts), and there Node
+// offers this CommonJS package's exports only as `default`
+const { Midi } = 'Midi' in toneMidi ? toneMidi : (toneMidi as { default: typeof toneMidi }).default;
 
 export interface SongNote {
   midi: number;
@@ -70,7 +74,7 @@ export const MIDI_FILE_PATTERN = /\.(mid|midi)$/i;
 
 /** Parse a .mid/.midi file. Throws `MidiParseError` with a readable reason. */
 export function parseMidi(data: ArrayBuffer | Uint8Array, fileName = 'Untitled', source: Song['source'] = 'upload'): Song {
-  let midi: Midi;
+  let midi: toneMidi.Midi;
   try {
     midi = new Midi(data);
   } catch (e) {
@@ -147,12 +151,17 @@ export interface HandNote extends SongNote {
 
 const playable = (song: Song) => song.tracks.filter((t) => !t.isPercussion);
 
+/** Track names the studio converter writes. A sung melody can lie lower than the instruments, so pitch alone won't do. */
+const NAMED: Record<string, TrackRole> = { 'right hand': 'R', 'left hand': 'L', 'other instruments': 'mute' };
+
 /**
- * Two or more pitched tracks: the highest-sounding track is the right hand,
+ * Tracks named as hands get those hands. Otherwise, two or more pitched tracks: the highest-sounding track is the right hand,
  * the next the left hand, the rest muted. One pitched track: split at middle C.
  */
 export function defaultAssignment(song: Song): HandAssignment {
   const pitched = playable(song);
+  const named = song.tracks.map((t) => (t.isPercussion ? 'mute' : NAMED[t.name.toLowerCase()]));
+  if (named.every((r) => r) && named.includes('R')) return { kind: 'tracks', roles: named };
   if (pitched.length < 2) return { kind: 'split', splitPoint: 60 };
   const ranked = [...pitched].sort((a, b) => b.averagePitch - a.averagePitch);
   const roles: TrackRole[] = song.tracks.map((t) => (t.index === ranked[0].index ? 'R' : t.index === ranked[1].index ? 'L' : 'mute'));
