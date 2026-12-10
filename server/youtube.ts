@@ -1,7 +1,10 @@
 /**
- * POST /api/youtube-to-midi { url } -> the video's audio as MP3 bytes, served
- * by the Vite dev/preview middleware on the user's own computer. The browser
- * does the transcription (src/lib/midi/audioToMidi.ts).
+ * POST /api/youtube-to-midi, served by the Vite dev/preview middleware on the
+ * user's own computer:
+ *   { url, mode, quantize, bakePedal, melody } -> downloads and transcribes with the
+ *       Python worker, reporting over Server-Sent Events (see transcribe.ts)
+ *   { url } -> the video's audio as MP3 bytes, which the browser transcribes
+ *       itself when Python isn't set up (src/lib/midi/audioToMidi.ts)
  *
  * Errors are JSON `{ code, message }`, so the page can suggest dropping an
  * audio file instead:
@@ -10,7 +13,6 @@
  *   YT_VIDEO        this particular video can't be used (private, live, too long)
  *   REJECTED        failed the same-origin, size or rate checks
  */
-import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -20,6 +22,8 @@ import { pipeline } from 'node:stream/promises';
 import type { Plugin } from 'vite';
 import { youtubeVideoId } from '../src/lib/midi/youtubeUrl';
 import { createGuard, HttpError, readBody } from './guard';
+import { type Program, type ProcessResult, run } from './process';
+import { handleTranscribe, parseSettings, transcribeToStream } from './transcribe';
 
 const MAX_SECONDS = 15 * 60;
 const TIMEOUT_MS = 5 * 60_000;
@@ -33,15 +37,13 @@ export class YouTubeError extends Error {
   }
 }
 
-/** The program to run; tests substitute their own. */
-export interface Downloader {
-  command: string;
-  args: string[];
-}
-const defaultDownloader = (): Downloader => ({ command: process.env.YT_DLP_PATH || 'yt-dlp', args: [] });
+const defaultDownloader = (): Program => ({ command: process.env.YT_DLP_PATH || 'yt-dlp', args: [] });
+
+/** A small mono mp3 for the browser's converter, or full-quality stereo for the Python one. */
+type AudioFormat = 'mp3' | 'wav';
 
 /** Arguments for yt-dlp. Passed as an array to `spawn` without a shell; `id` is already validated. */
-export function ytDlpArgs(id: string, dir: string, jsRuntime = true): string[] {
+export function ytDlpArgs(id: string, dir: string, format: AudioFormat = 'mp3', jsRuntime = true): string[] {
   return [
     '--ignore-config',
     '--no-playlist',
@@ -49,8 +51,8 @@ export function ytDlpArgs(id: string, dir: string, jsRuntime = true): string[] {
     '--match-filters', `!is_live & duration<=${MAX_SECONDS}`,
     '--max-filesize', '200M',
     '--format', 'bestaudio/best',
-    '--extract-audio', '--audio-format', 'mp3', '--audio-quality', '128K',
-    '--postprocessor-args', 'ExtractAudio:-ac 1',
+    '--extract-audio', '--audio-format', format,
+    ...(format === 'mp3' ? ['--audio-quality', '128K', '--postprocessor-args', 'ExtractAudio:-ac 1'] : []),
     '--encoding', 'utf-8',
     '--print', 'after_move:title',
     '--output', join(dir, 'audio.%(ext)s'),
@@ -74,62 +76,25 @@ export function classifyFailure(stderr: string): YouTubeError {
   return new YouTubeError('YT_UNAVAILABLE', 503, `YouTube refused the download, or yt-dlp needs an update (yt-dlp -U). ${FALLBACK}`);
 }
 
-function run(d: Downloader, args: string[], signal: AbortSignal): Promise<{ code: number | null; stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const posix = process.platform !== 'win32';
-    const child = spawn(d.command, [...d.args, ...args], {
-      shell: false,
-      windowsHide: true,
-      detached: posix,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Otherwise Python on Windows prints titles in the system code page
-      env: { ...process.env, PYTHONUTF8: '1' },
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8').on('data', (c) => { stdout = (stdout + c).slice(-20_000); });
-    child.stderr.setEncoding('utf8').on('data', (c) => { stderr = (stderr + c).slice(-20_000); });
-    // yt-dlp starts ffmpeg, and may itself run under a launcher: stop them all
-    const kill = () => {
-      if (!child.pid) return;
-      if (posix) {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
-      } else {
-        spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
-      }
-    };
-    signal.addEventListener('abort', kill, { once: true });
-    if (signal.aborted) kill();
-    child.on('error', (e) => {
-      signal.removeEventListener('abort', kill);
-      reject(e);
-    });
-    child.on('close', (code) => {
-      signal.removeEventListener('abort', kill);
-      resolve({ code, stdout, stderr });
-    });
-  });
-}
-
 /**
  * Download a video's audio into a temporary folder, hand the file to `use`,
  * and delete the folder whatever happens.
  */
-export async function withYouTubeAudio(id: string, use: (file: string, title: string) => Promise<void>, signal: AbortSignal, downloader = defaultDownloader()): Promise<void> {
+export async function withYouTubeAudio(id: string, use: (file: string, title: string) => Promise<void>, signal: AbortSignal, downloader = defaultDownloader(), format: AudioFormat = 'mp3'): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'etude-yt-'));
   try {
-    let res: Awaited<ReturnType<typeof run>>;
+    let res: ProcessResult;
     try {
-      res = await run(downloader, ytDlpArgs(id, dir), signal);
+      res = await run(downloader, ytDlpArgs(id, dir, format), signal);
       // Versions before late 2025 don't know this option (and don't need it)
-      if (res.code !== 0 && /no such option.*js-runtimes/i.test(res.stderr)) res = await run(downloader, ytDlpArgs(id, dir, false), signal);
+      if (res.code !== 0 && /no such option.*js-runtimes/i.test(res.stderr)) res = await run(downloader, ytDlpArgs(id, dir, format, false), signal);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new YouTubeError('YT_UNAVAILABLE', 503, `yt-dlp isn't installed on this computer. ${FALLBACK}`);
       throw e;
     }
     if (signal.aborted) throw new YouTubeError('YT_UNAVAILABLE', 504, `The download took too long. ${FALLBACK}`);
     if (res.code !== 0) throw classifyFailure(res.stderr);
-    const file = join(dir, 'audio.mp3');
+    const file = join(dir, `audio.${format}`);
     if (!(await stat(file).catch(() => null))) {
       // yt-dlp exits normally when a filter skips the video
       throw new YouTubeError('YT_VIDEO', 422, `That video is live or longer than ${MAX_SECONDS / 60} minutes. Try a shorter one.`);
@@ -155,14 +120,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   let counted = false;
   try {
     checkRequest(req);
-    let url: unknown;
-    const body = await readBody(req, 5_000);
-    try { url = (JSON.parse(body) as { url?: unknown } | null)?.url; } catch { /* reported below */ }
-    const id = typeof url === 'string' ? youtubeVideoId(url) : null;
+    let body: { url?: unknown; mode?: unknown; quantize?: unknown; bakePedal?: unknown; melody?: unknown } | null = null;
+    const raw = await readBody(req, 5_000);
+    try { body = JSON.parse(raw); } catch { /* reported below */ }
+    const id = typeof body?.url === 'string' ? youtubeVideoId(body.url) : null;
     if (!id) throw new YouTubeError('INVALID_URL', 400, "That isn't a YouTube video link. Paste one like https://www.youtube.com/watch?v=… or https://youtu.be/…");
     if (active >= MAX_ACTIVE) throw new HttpError(429, 'Another video is still downloading; try again in a moment.');
     active++;
     counted = true;
+    if (body?.mode !== undefined) {
+      const settings = parseSettings(body);
+      clearTimeout(timer); // the transcription sets its own limits
+      return await transcribeToStream(res, settings, abort.signal, async (send, use) => {
+        send('progress', { stage: 'downloading', progress: null });
+        const limit = AbortSignal.any([abort.signal, AbortSignal.timeout(TIMEOUT_MS)]);
+        await withYouTubeAudio(id, use, limit, undefined, 'wav');
+      });
+    }
     await withYouTubeAudio(id, async (file, title) => {
       res.writeHead(200, {
         'content-type': 'audio/mpeg',
@@ -187,8 +161,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
 export function youtubePlugin(): Plugin {
   const mw = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
-    if (req.url?.split('?')[0] !== '/api/youtube-to-midi') return next();
-    void handle(req, res);
+    const path = req.url?.split('?')[0] ?? '';
+    if (path === '/api/youtube-to-midi') void handle(req, res);
+    else if (path.startsWith('/api/transcribe')) void handleTranscribe(path, req, res);
+    else next();
   };
   return {
     name: 'piano-youtube-audio',

@@ -8,3 +8,7 @@ dist/
 
 # Songs converted for personal practice
 my-songs/
+
+# Python side of the studio-quality converter
+scripts/.venv/
+__pycache__/

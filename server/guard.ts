@@ -52,9 +52,10 @@ function allowedHost(hostHeader: string | undefined): boolean {
  * The endpoints spend this machine's API credentials, bandwidth and disk, so
  * only accept requests that come from the app itself: same-origin JSON (which
  * forces a CORS preflight for cross-site pages), from this machine unless
- * TUTOR_ALLOW_REMOTE=1, and within a simple rate limit per endpoint.
+ * TUTOR_ALLOW_REMOTE=1, and within a simple rate limit per endpoint. `type` is
+ * the expected body, or null for requests without one.
  */
-export function createGuard(name: string, perMinute: number): (req: IncomingMessage) => void {
+export function createGuard(name: string, perMinute: number, type: 'application/json' | 'multipart/form-data' | null = 'application/json'): (req: IncomingMessage) => void {
   const recent: number[] = [];
   return (req) => {
     if (!isLoopback(req.socket.remoteAddress) && process.env.TUTOR_ALLOW_REMOTE !== '1') {
@@ -70,9 +71,9 @@ export function createGuard(name: string, perMinute: number): (req: IncomingMess
       try { host = new URL(origin).host; } catch { throw new HttpError(403, 'Bad origin'); }
       if (host !== req.headers.host || !allowedHost(host)) throw new HttpError(403, 'Cross-origin requests are not allowed');
     }
-    if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
-      throw new HttpError(415, 'Expected application/json');
-    }
+    // Browsers send forms to other sites without a preflight, but always with an Origin
+    if (type === 'multipart/form-data' && !origin) throw new HttpError(403, 'Missing origin');
+    if (type && !String(req.headers['content-type'] ?? '').startsWith(type)) throw new HttpError(415, `Expected ${type}`);
     const now = Date.now();
     while (recent.length && now - recent[0] > 60_000) recent.shift();
     if (recent.length >= perMinute) throw new HttpError(429, `Too many ${name} requests; wait a minute.`);

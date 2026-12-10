@@ -1,0 +1,22 @@
+# Studio-quality transcription (scripts/transcribe_worker.py).
+# Install with `npm run transcribe:setup`, which also picks the right PyTorch
+# build and adds basic-pitch.
+torch>=2.6
+demucs>=4.0.1
+piano_transcription_inference==0.0.6
+audioread  # imported by piano_transcription_inference, which doesn't list it
+librosa>=0.10.2
+pretty_midi>=0.2.10
+soundfile>=0.12
+numpy
+matplotlib
+
+# What basic-pitch needs to run its ONNX model. basic-pitch itself is installed
+# with --no-deps: it asks for an old TensorFlow that doesn't exist for
+# Python 3.12, and never uses it when ONNX Runtime is present.
+onnxruntime
+resampy
+mir_eval
+scikit-learn
+typing_extensions
+setuptools<81

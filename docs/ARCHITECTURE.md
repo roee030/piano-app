@@ -44,7 +44,11 @@ src/
     audio/                   pitchMath, YIN pitchDetector (+ smoothing, mic capture), vocalTrainer, shared PianoSynth
     midi/                    midiParser (@tonejs/midi), starterSongs, duetEngine (Wait-For-Me), useWebMidi hook
 server/guard.ts              same-origin, host and rate checks shared by the endpoints
-server/youtube.ts            YouTube audio endpoint (yt-dlp + ffmpeg)
+server/youtube.ts            YouTube endpoint (yt-dlp + ffmpeg)
+server/transcribe.ts         studio transcription endpoints: upload, rearrange, health (Server-Sent Events)
+server/process.ts            runs a program without a shell and stops its process tree on cancel
+scripts/transcribe_worker.py separation, transcription, beat grid and hand split (Python)
+scripts/setup-transcribe.mjs `npm run transcribe:setup`
 server/tutor.ts              AI Tutor endpoint (Anthropic SDK, server side only, so the key never reaches the browser)
 ```
 
@@ -54,7 +58,15 @@ The Songs and Sing screens claim the MIDI key events through `app.claimNotes()` 
 
 **Audio import.** `audioToMidi.ts` decodes the recording to 22,050 Hz mono and runs Basic Pitch in a worker (`basicPitch.worker.ts`), so TensorFlow.js is downloaded only when it is needed and the page stays responsive. The model's output is kept, and `noteExtraction.ts` turns it into notes; it gives the same notes as the library's version but sorts the candidates once, which makes re-running with another sensitivity near instant. `tempo.ts` estimates the beat, since a recording carries no tempo. The result is written as a two-track MIDI file and read back through the normal `parseMidi`.
 
-`POST /api/youtube-to-midi` takes `{ url }` and returns MP3 bytes, or JSON `{ code, message }`. Only the 11-character video id from the link is used: the address is rebuilt from it and passed to `spawn` as an argument, without a shell. The temporary folder is deleted in a `finally` block, and the download stops if the user cancels or after 5 minutes.
+**Studio transcription.** `scripts/transcribe_worker.py` does the same job with stronger models, in three stages:
+
+1. *Separate* (`full_mix` only): Demucs `htdemucs`, keeping the `other` and `vocals` stems.
+2. *Transcribe*: ByteDance's `piano_transcription_inference` gives notes, velocities and pedal presses. If it finds fewer than 2 notes per sounding second, basic-pitch is tried too, and used if it finds over 3 times as many. On a separated stem the onset threshold is 0.6 instead of 0.3, because leftovers of other instruments look like quiet notes. The sung melody comes from the `vocals` stem: librosa's pYIN gives a pitch curve, and a Viterbi search turns it into notes, with a price on every change so that vibrato and slides don't become notes. A held pitch is split where the voice drops and comes back, and short notes on keys the tune hardly uses are merged into a neighbour a semitone away.
+3. *Arrange*: drops notes under 60 ms or velocity 25, bakes in the pedal, builds a beat grid from `librosa.beat.beat_track`, snaps starts and ends, and splits the hands. A steady recording gets one tempo; otherwise the MIDI file has a tempo change per beat, so bar lines follow the player. The hand split is a beam search over the whole piece that keeps each hand near its side of C4, limits jumps, and avoids stretches beyond a ninth. With `--melody` the sung notes are the right hand, and the instruments' right-hand notes go to a third track, "Other Instruments". `defaultAssignment` goes by these track names, because a melody can lie lower than the instruments.
+
+The worker prints JSON progress lines, which `server/transcribe.ts` forwards as Server-Sent Events. Stages 1 and 2 are slow, so their result (`analysis`) goes to the page, which sends it back to `POST /api/transcribe/arrange` when a setting changes; nothing is stored on the server. One job runs at a time. Uploads are multipart, which browsers send cross-site without a preflight, so that endpoint also requires a same-origin `Origin` header. ffmpeg may only open the given file, in the supported formats. `GET /api/transcribe/health` reports what is installed; if anything is missing, the page uses the browser converter and shows the setup steps.
+
+`POST /api/youtube-to-midi` with `{ url, mode, quantize, bakePedal, melody }` runs this pipeline. With only `{ url }` it returns MP3 bytes for the browser converter, or JSON `{ code, message }`. Only the 11-character video id from the link is used: the address is rebuilt from it and passed to `spawn` as an argument, without a shell. The temporary folder is deleted in a `finally` block, and the download stops if the user cancels or after 5 minutes.
 
 ## 3. Libraries
 

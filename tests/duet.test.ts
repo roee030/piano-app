@@ -50,6 +50,12 @@ describe('MIDI parsing', () => {
     expect(assignHands(one, { kind: 'split', splitPoint: 70 }).filter((x) => x.hand === 'R').every((x) => x.midi >= 70)).toBe(true);
   });
 
+  it('trusts tracks named as hands, even when another track sounds higher', () => {
+    const file = (names: string[]) => parseMidi(writeMidi({ name: '', bpm: 90, tracks: names.map((name, i) => ({ name, notes: [[[64, 48, 80][i], 0, 1]] as [number, number, number][] })) }));
+    expect(defaultAssignment(file(['Right Hand', 'Left Hand', 'Other Instruments']))).toEqual({ kind: 'tracks', roles: ['R', 'L', 'mute'] });
+    expect(defaultAssignment(file(['Right Hand', 'Left Hand', 'Flute']))).toEqual({ kind: 'tracks', roles: ['L', 'mute', 'R'] });
+  });
+
   it('every starter song loads', () => {
     for (const s of STARTER_SONGS) {
       const song = s.load();
