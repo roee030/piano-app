@@ -6,7 +6,7 @@
 npm test
 ```
 
-The 94 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEngine` pipeline with raw MIDI bytes from a test-only simulated keyboard (`tests/helpers.ts`). The simulated keyboard is never imported by application code.
+The 113 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEngine` pipeline with raw MIDI bytes from a test-only simulated keyboard (`tests/helpers.ts`). The simulated keyboard is never imported by application code.
 
 | Acceptance criterion | Test(s) |
 |---|---|
@@ -37,8 +37,11 @@ The 94 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeEn
 | Smoothing (octave-jump rejection, note changes, silence) | `audio.test.ts`: "Pitch smoothing" |
 | Tuner zones, 1.2 s lock, dropout grace, octave-agnostic matching, streaks | `audio.test.ts`: "Vocal trainer" |
 | Listen to my piano: 600 ms steady-pitch lock | `audio.test.ts`: "Listen to my piano" |
+| Audio transcription with the real Basic Pitch model: finds every played note, no invented keys, same notes as the library's own extraction, sensitivity, hand split | `transcribe.test.ts`: "Audio transcription…" |
+| Tempo estimate, quantizing, chord alignment, .mid export | `transcribe.test.ts`: "Tempo and quantizing" |
+| YouTube link validation, yt-dlp arguments, temp-file cleanup, cancelling, error messages (with a stand-in for yt-dlp) | `youtube.test.ts` |
 
-The pitch tests use synthesized voice-like tones, not recordings. A real microphone still needs a manual check: sing a held A4 against a reference tuner and compare the readings.
+The pitch and transcription tests use synthesized voice-like tones, not recordings. A real microphone still needs a manual check: sing a held A4 against a reference tuner and compare the readings.
 
 ## 2. Hardware testing (required before calling MIDI "done")
 

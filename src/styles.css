@@ -411,6 +411,14 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 @media (max-width: 1000px) { .songs-grid { grid-template-columns: 1fr; } }
 .dropzone { display: grid; justify-items: center; gap: 8px; text-align: center; border: 2px dashed var(--border-strong); transition: border-color 0.15s, background 0.15s; }
 .dropzone.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.dropzone.inner { padding: 18px 12px; border-radius: var(--radius-sm); }
+.import-tabs { display: flex; }
+.import-tabs button { flex: 1 1 auto; justify-content: center; padding: 6px 8px; font-size: 12.5px; white-space: nowrap; }
+.import-step, .import-done, .range-labels { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.import-step { font-size: 13px; font-weight: 600; }
+.range-labels { font-size: 11.5px; }
+.progress-bar.busy > div { animation: busy 1.3s ease-in-out infinite alternate; }
+@keyframes busy { from { margin-left: 0; } to { margin-left: 65%; } }
 .track-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
 .track-row .seg button { padding: 5px 9px; font-size: 12.5px; }
 .songs-stage { display: grid; overflow: hidden; }

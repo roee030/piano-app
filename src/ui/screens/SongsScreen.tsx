@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Piano } from '../piano/Piano';
+import { AudioImport } from '../songs/AudioImport';
 import { synth } from '../../lib/audio/synth';
 import { assignHands, defaultAssignment, HandAssignment, HandNote, MIDI_FILE_PATTERN, MidiParseError, parseMidi, Song, TrackRole } from '../../lib/midi/midiParser';
 import { STARTER_SONGS } from '../../lib/midi/starterSongs';
@@ -155,6 +156,7 @@ export function SongsScreen() {
   const [loopOn, setLoopOn] = useState(false);
   const [loopBars, setLoopBars] = useState<[number, number]>([1, 2]);
   const [error, setError] = useState<string | null>(null);
+  const [importTab, setImportTab] = useState<'midi' | 'audio'>('midi');
   const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<DuetSummary | null>(null);
   const [flash, setFlash] = useState<Map<number, number>>(() => new Map());
@@ -323,22 +325,32 @@ export function SongsScreen() {
     <div className="page songs" style={{ maxWidth: 1500 }}>
       <div className="page-head">
         <h1>Songs: Wait-For-Me</h1>
-        <p>Upload a MIDI file or pick a starter. The app plays its part, and the song waits for you at every one of your notes.</p>
+        <p>Upload a MIDI file, convert a recording, or pick a starter. The app plays its part, and the song waits for you at every one of your notes.</p>
       </div>
 
       <div className="songs-grid">
         <aside className="grid" style={{ gap: 14, alignContent: 'start' }}>
-          <section
-            className={`card card-pad dropzone ${dragging ? 'over' : ''}`}
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); void openFile(e.dataTransfer.files[0]); }}
-          >
-            <div className="display" style={{ fontSize: 18 }}>Drop a .mid file here</div>
-            <div className="muted" style={{ fontSize: 12.5 }}>or</div>
-            <button className="btn" onClick={() => fileInput.current?.click()}>Choose a file…</button>
-            <input ref={fileInput} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ''; }} />
-            {error && <div className="banner" style={{ marginTop: 8 }}>{error}</div>}
+          <section className="card card-pad grid" style={{ gap: 14 }}>
+            <div className="seg import-tabs" role="group" aria-label="Import from">
+              <button className={importTab === 'midi' ? 'active' : ''} onClick={() => setImportTab('midi')}>MIDI file</button>
+              <button className={importTab === 'audio' ? 'active' : ''} onClick={() => setImportTab('audio')}>YouTube / Audio → MIDI</button>
+            </div>
+            {importTab === 'midi' && (
+              <div
+                className={`dropzone inner ${dragging ? 'over' : ''}`}
+                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => { e.preventDefault(); setDragging(false); void openFile(e.dataTransfer.files[0]); }}
+              >
+                <div className="display" style={{ fontSize: 18 }}>Drop a .mid file here</div>
+                <div className="muted" style={{ fontSize: 12.5 }}>or</div>
+                <button className="btn" onClick={() => fileInput.current?.click()}>Choose a file…</button>
+                <input ref={fileInput} type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ''; }} />
+                {error && <div className="banner" style={{ marginTop: 8 }}>{error}</div>}
+              </div>
+            )}
+            {/* Stays mounted, so switching tabs doesn't lose a running or finished conversion */}
+            <div hidden={importTab !== 'audio'}><AudioImport onSong={load} /></div>
           </section>
 
           <section className="card card-pad grid" style={{ gap: 8 }}>
@@ -395,7 +407,7 @@ export function SongsScreen() {
         <section className="card songs-stage">
           <div className="songs-head">
             <div>
-              <div className="eyebrow">{song?.source === 'upload' ? 'Your file' : 'Starter song'} · {song ? `${Math.round(song.bpm)} BPM · ${song.timeSignature[0]}/${song.timeSignature[1]} · ${song.bars.length} bars` : ''}</div>
+              <div className="eyebrow">{song?.source === 'upload' ? 'Your file' : song?.source === 'audio' ? 'Transcribed from audio' : 'Starter song'} · {song ? `${Math.round(song.bpm)} BPM · ${song.timeSignature[0]}/${song.timeSignature[1]} · ${song.bars.length} bars` : ''}</div>
               <div className="display" style={{ fontSize: 22 }}>{song?.name ?? '—'}</div>
             </div>
             <div className="seg" role="group" aria-label="Which hand you play">

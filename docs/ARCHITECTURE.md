@@ -43,12 +43,18 @@ src/
   lib/
     audio/                   pitchMath, YIN pitchDetector (+ smoothing, mic capture), vocalTrainer, shared PianoSynth
     midi/                    midiParser (@tonejs/midi), starterSongs, duetEngine (Wait-For-Me), useWebMidi hook
+server/guard.ts              same-origin, host and rate checks shared by the endpoints
+server/youtube.ts            YouTube audio endpoint (yt-dlp + ffmpeg)
 server/tutor.ts              AI Tutor endpoint (Anthropic SDK, server side only, so the key never reaches the browser)
 ```
 
 The flow is: MIDI bytes → `MidiInputProcessor` → `PracticeEngine.noteOn/noteOff` (synchronous and deterministic) → an immutable snapshot → React render. The AI is never on this path.
 
 The Songs and Sing screens claim the MIDI key events through `app.claimNotes()` while they are mounted (the practice engine pauses meanwhile), so they share the same device connection. `DuetEngine` and `VocalTrainer` take the time as an argument and hold no DOM state, so they are tested like the practice engine. Each screen closes its AudioContext, microphone stream, animation frame loop and listeners when it unmounts.
+
+**Audio import.** `audioToMidi.ts` decodes the recording to 22,050 Hz mono and runs Basic Pitch in a worker (`basicPitch.worker.ts`), so TensorFlow.js is downloaded only when it is needed and the page stays responsive. The model's output is kept, and `noteExtraction.ts` turns it into notes; it gives the same notes as the library's version but sorts the candidates once, which makes re-running with another sensitivity near instant. `tempo.ts` estimates the beat, since a recording carries no tempo. The result is written as a two-track MIDI file and read back through the normal `parseMidi`.
+
+`POST /api/youtube-to-midi` takes `{ url }` and returns MP3 bytes, or JSON `{ code, message }`. Only the 11-character video id from the link is used: the address is rebuilt from it and passed to `spawn` as an argument, without a shell. The temporary folder is deleted in a `finally` block, and the download stops if the user cancels or after 5 minutes.
 
 ## 3. Libraries
 
@@ -57,6 +63,7 @@ The Songs and Sing screens claim the MIDI key events through `app.claimNotes()` 
 - **UI: React 19 and Vite.**
 - **Tests: Vitest.**
 - **MIDI files: `@tonejs/midi`** for parsing uploaded `.mid` files.
+- **Transcription: `@spotify/basic-pitch`** with TensorFlow.js 3.
 - **AI: `@anthropic-ai/sdk`**, called from the dev/preview server middleware.
 
 ## 4. Data model (source of truth)

@@ -47,7 +47,7 @@ export interface Song {
   /** Start time of each bar, in seconds */
   bars: number[];
   beats: SongBeat[];
-  source: 'upload' | 'starter';
+  source: 'upload' | 'starter' | 'audio';
 }
 
 export class MidiParseError extends Error {}

@@ -31,7 +31,9 @@ const KEY_OFFSETS: Record<string, number> = {
 };
 export const QWERTY_HINT = 'A W S E D F T G Y H U J K O L P ; play C upward · Z / X change octave';
 
-const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+/** Sliders and checkboxes keep the focus after a click but take no text, so the keys still play */
+const isToggle = (t: HTMLElement) => t instanceof HTMLInputElement && ['range', 'checkbox'].includes(t.type);
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && !isToggle(t) && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
 export function useWebMidi(onNote: (e: NoteInput) => void, opts: { qwerty?: boolean } = {}) {
   const midi = useStore(app.midi);
