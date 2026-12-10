@@ -50,7 +50,7 @@ describe('YouTube download', () => {
 
   it('hands over the audio and title, then deletes the temp folder', async () => {
     let got = '';
-    await withYouTubeAudio(ID, async (file, title) => { got = `${title}:${readFileSync(file, 'utf8')}`; }, signal(), fake('ok', "fs.writeFileSync(out, 'mp3 data'); console.log('שיר יפה');"));
+    await withYouTubeAudio(ID, async (file, title) => { got = `${title}:${readFileSync(file, 'utf8')}`; }, signal(), fake('ok', "fs.writeFileSync(out, 'mp3 data'); console.log(process.env.PYTHONUTF8 === '1' ? 'שיר יפה' : 'no utf-8');"));
     expect(got).toBe('שיר יפה:mp3 data');
     expect(leftovers('ok')).toBeNull();
   });

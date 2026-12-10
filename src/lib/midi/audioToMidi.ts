@@ -14,7 +14,7 @@ import { Midi } from '@tonejs/midi';
 import { noteFramesToTime } from '@spotify/basic-pitch/esm/toMidi';
 import { Activations, extractNotes } from './noteExtraction';
 import { estimateTempo, fitBeats } from './tempo';
-import { parseMidi, Song } from './midiParser';
+import { encodeMidiText, parseMidi, Song } from './midiParser';
 import type { WorkerReply } from './basicPitch.worker';
 
 export const AUDIO_FILE_PATTERN = /\.(mp3|wav|m4a|ogg)$/i;
@@ -152,7 +152,7 @@ export function notesToMidi(notes: TranscribedNote[], name: string, bpm: number)
   const midi = new Midi();
   midi.header.setTempo(bpm);
   midi.header.timeSignatures.push({ ticks: 0, timeSignature: [4, 4] });
-  midi.header.name = name;
+  midi.header.name = encodeMidiText(name);
   const hands: [string, TranscribedNote[]][] = [
     ['Right Hand', notes.filter((n) => n.midi >= SPLIT)],
     ['Left Hand', notes.filter((n) => n.midi < SPLIT)],

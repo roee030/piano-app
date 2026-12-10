@@ -119,6 +119,10 @@ describe('Tempo and quantizing', () => {
     expect(song.tracks.map((t) => [t.name, t.notes[0].midi])).toEqual([['Right Hand', 72], ['Left Hand', 48]]);
   });
 
+  it('keeps Hebrew song names intact', () => {
+    expect(parseMidi(notesToMidi([note(72, 0)], 'הפיל הכחול - יסמין', 90), 'x.mid').name).toBe('הפיל הכחול - יסמין');
+  });
+
   it('accepts the supported audio types only', () => {
     for (const f of ['a.mp3', 'b.WAV', 'c.m4a', 'd.ogg']) expect(AUDIO_FILE_PATTERN.test(f)).toBe(true);
     for (const f of ['a.mid', 'b.mp4', 'mp3']) expect(AUDIO_FILE_PATTERN.test(f)).toBe(false);

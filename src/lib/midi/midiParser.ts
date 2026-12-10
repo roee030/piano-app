@@ -52,6 +52,20 @@ export interface Song {
 
 export class MidiParseError extends Error {}
 
+/**
+ * MIDI text is bytes, and @tonejs/midi keeps only the low byte of each
+ * character, which garbles Hebrew and other non-Latin names. Store names as
+ * UTF-8, and read them back as UTF-8 when they are.
+ */
+export const encodeMidiText = (text: string): string => String.fromCharCode(...new TextEncoder().encode(text));
+const decodeMidiText = (raw: string): string => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(raw, (c) => c.charCodeAt(0)));
+  } catch {
+    return raw; // an older file in some other encoding
+  }
+};
+
 export const MIDI_FILE_PATTERN = /\.(mid|midi)$/i;
 
 /** Parse a .mid/.midi file. Throws `MidiParseError` with a readable reason. */
@@ -70,7 +84,7 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fileName = 'Untitled',
       const pitches = notes.map((n) => n.midi);
       return {
         index,
-        name: t.name?.trim() || `Track ${index + 1}`,
+        name: decodeMidiText(t.name ?? '').trim() || `Track ${index + 1}`,
         instrument: t.instrument?.name ?? '',
         channel: t.channel,
         isPercussion: t.channel === 9 || !!t.instrument?.percussion,
@@ -108,7 +122,7 @@ export function parseMidi(data: ArrayBuffer | Uint8Array, fileName = 'Untitled',
   const durationSec = Math.max(...tracks.flatMap((t) => t.notes.map((n) => n.time + n.duration)));
 
   return {
-    name: header.name?.trim() || fileName.replace(MIDI_FILE_PATTERN, ''),
+    name: decodeMidiText(header.name ?? '').trim() || fileName.replace(MIDI_FILE_PATTERN, ''),
     durationSec,
     ppq: header.ppq,
     bpm,
@@ -165,11 +179,11 @@ export function writeMidi(opts: { name: string; bpm: number; timeSignature?: [nu
   const midi = new Midi();
   midi.header.setTempo(opts.bpm);
   midi.header.timeSignatures.push({ ticks: 0, timeSignature: opts.timeSignature ?? [4, 4] });
-  midi.header.name = opts.name;
+  midi.header.name = encodeMidiText(opts.name);
   const ppq = midi.header.ppq;
   for (const tr of opts.tracks) {
     const track = midi.addTrack();
-    track.name = tr.name;
+    track.name = encodeMidiText(tr.name);
     for (const [m, start, len] of tr.notes) track.addNote({ midi: m, ticks: Math.round(start * ppq), durationTicks: Math.round(len * ppq * 0.95), velocity: 0.75 });
   }
   return midi.toArray();

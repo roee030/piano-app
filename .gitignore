@@ -5,3 +5,6 @@ dist/
 .env.*
 .claude/settings.local.json
 .playwright-mcp/
+
+# Songs converted for personal practice
+my-songs/

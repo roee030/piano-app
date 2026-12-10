@@ -77,7 +77,14 @@ export function classifyFailure(stderr: string): YouTubeError {
 function run(d: Downloader, args: string[], signal: AbortSignal): Promise<{ code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const posix = process.platform !== 'win32';
-    const child = spawn(d.command, [...d.args, ...args], { shell: false, windowsHide: true, detached: posix, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(d.command, [...d.args, ...args], {
+      shell: false,
+      windowsHide: true,
+      detached: posix,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // Otherwise Python on Windows prints titles in the system code page
+      env: { ...process.env, PYTHONUTF8: '1' },
+    });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (c) => { stdout = (stdout + c).slice(-20_000); });
