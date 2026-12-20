@@ -14,6 +14,14 @@ import type { PracticeMode, Sensitivity } from '../../core/practice/types';
 import { keyName } from '../../core/music/keys';
 import { midiToName, MIDI_A0, MIDI_C8, pitchToMidi } from '../../core/music/pitch';
 import { toMusicXML } from '../../core/model/musicxml';
+import { ChordAnalysis, detectChord } from '../../lib/music/chordDetector';
+
+/** A short chord or interval label for the side panel, or null for fewer than two keys */
+function chordLabel(a: ChordAnalysis | null): { symbol: string; detail: string } | null {
+  if (a?.primary) return { symbol: a.primary.symbol, detail: a.primary.inversion };
+  if (a?.interval) return { symbol: a.interval.shortName, detail: a.interval.name };
+  return null;
+}
 
 const MODE_INFO: Record<PracticeMode, string> = {
   wait: 'Wait mode: the score waits until you play the right notes.',
@@ -108,6 +116,12 @@ export function PracticeScreen() {
   const handsPresent = (['R', 'L'] as Hand[]).filter((h) => exercise.measures.some((m) => m.voices[h]));
   const curMeasure = step?.measure ?? exercise.measures.length - 1;
 
+  // ---- chord names for the side panel
+  const style = exercise.key.fifths < 0 ? 'flat' : 'auto';
+  const heldKey = snap.heldKeys.join();
+  const playedChord = useMemo(() => chordLabel(detectChord(snap.heldKeys, { accidentalStyle: style })), [heldKey, style]); // eslint-disable-line react-hooks/exhaustive-deps
+  const expectedChord = useMemo(() => (step && state !== 'completed' ? chordLabel(detectChord(step.notes.map((n) => n.midi), { accidentalStyle: style })) : null), [step, state, style]);
+
   const fb = snap.lastFeedback;
   const fbClass = !fb ? '' : fb.kind === 'correct' ? 'ok' : ['early', 'late', 'releasedEarly', 'heldTooLong'].includes(fb.kind) ? 'warn' : 'bad';
   const lastWrong = [...snap.mistakes].reverse().find((m) => m.played !== undefined && m.stepIndex === stepIndex);
@@ -175,6 +189,13 @@ export function PracticeScreen() {
                 <div className="fb-v">{snap.heldKeys.length ? snap.heldKeys.map(nameOf).join(' ') : lastWrong ? nameOf(lastWrong.played!) : fb?.played !== undefined ? nameOf(fb.played) : '—'}</div>
               </div>
             </div>
+            {(expectedChord || playedChord) && (
+              <div className="chord-badge" aria-live="polite">
+                {expectedChord && <span title={expectedChord.detail}>Chord <b>{expectedChord.symbol}</b></span>}
+                {playedChord && (!expectedChord || playedChord.symbol !== expectedChord.symbol) && <span>{expectedChord ? '· you hold' : 'You hold'} <b>{playedChord.symbol}</b> <span className="muted">{playedChord.detail}</span></span>}
+                {playedChord && expectedChord && playedChord.symbol === expectedChord.symbol && <span style={{ color: 'var(--correct)' }}>✓ {playedChord.detail}</span>}
+              </div>
+            )}
             <div className="fb-msg">{fb ? fb.message : MODE_INFO[settings.mode]}</div>
             {step && step.notes.length > 1 && state !== 'completed' && (
               <div className="chips" style={{ marginTop: 10 }}>

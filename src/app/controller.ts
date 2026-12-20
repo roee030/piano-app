@@ -63,7 +63,7 @@ export interface UiPrefs {
   metronomeInWait: boolean;
 }
 
-export type View = 'practice' | 'exercises' | 'songs' | 'sing' | 'progress' | 'tutor' | 'midi';
+export type View = 'practice' | 'exercises' | 'songs' | 'chords' | 'sing' | 'progress' | 'tutor' | 'midi';
 
 /** A key event handed to a screen that has claimed the keyboard (see `claimNotes`). */
 export interface NoteSinkEvent {

@@ -37,6 +37,7 @@ The 113 tests in `tests/` drive the **real** `MidiInputProcessor` → `PracticeE
 | Smoothing (octave-jump rejection, note changes, silence) | `audio.test.ts`: "Pitch smoothing" |
 | Tuner zones, 1.2 s lock, dropout grace, octave-agnostic matching, streaks | `audio.test.ts`: "Vocal trainer" |
 | Listen to my piano: 600 ms steady-pitch lock | `audio.test.ts`: "Listen to my piano" |
+| Chord names: no key, one key, octaves, intervals and power chords, every chord quality from every root, voicings, inversions and slash chords, ranking (C6 against Am7), symmetric chords, spelling from the root and accidental styles, degrees, scales | `chords.test.ts` |
 | Audio transcription with the real Basic Pitch model: finds every played note, no invented keys, same notes as the library's own extraction, sensitivity, hand split | `transcribe.test.ts`: "Audio transcription…" |
 | Tempo estimate, quantizing, chord alignment, .mid export | `transcribe.test.ts`: "Tempo and quantizing" |
 | YouTube link validation, yt-dlp arguments, temp-file cleanup, cancelling, error messages (with a stand-in for yt-dlp) | `youtube.test.ts` |

@@ -54,6 +54,11 @@ npm run build        # type-check and production build
   - **In browser** (no setup, also on the hosted version): Spotify's Basic Pitch model finds the notes, which are split at middle C. You can change the note sensitivity, the timing (as played, 1/16 or 1/8) and the tempo, and the song is rebuilt at once without analysing it again.
   - Works best with solo piano. Expect a few missing or extra notes, and many more from a full band. The models only write the score; judging what you play stays deterministic.
   - YouTube links and studio quality work only when the app runs on your own computer, because the hosted version has no server. Use videos you have the right to copy.
+- **Chords (Chord Explorer)**: free play with no song or score. Hold keys on a MIDI keyboard, the on-screen piano (clicked keys stay down until you click them again) or the computer keyboard, and the app names what you hold at once:
+  - Two keys: the interval (Major 3rd, Perfect 5th, Major 10th…), and a power chord for a fifth or fourth.
+  - Three or more: the chord (major, minor, dim, aug, sus2, sus4, 6, m6, 7, maj7, m7, m7b5, dim7, mMaj7, 7sus4, add9, 9, maj9, m9, and sevenths without the fifth), in any voicing or octave, with its inversion, slash name (C/E, Am7/G), the degree of every key, and other ways to read it (C–E–G–A is C6 over C, Am7 over A).
+  - Notes are spelled from the root (A♭ C E♭), with a choice of automatic, sharp or flat names. Scales that fit the chord can be lit up on the keyboard.
+  - The Practice screen shows the same names beside Expected and Played: the chord the exercise asks for, and what you are holding.
 - **Sing ("Play & Sing" pitch trainer)**:
   - Pick a target note from the piano, the computer keyboard, a MIDI keyboard, or "Listen to my piano" (the microphone locks onto a note held steady for 600 ms, then chimes).
   - Microphone pitch detection with YIN, a noise gate, and median + EMA smoothing. A tuner meter (green within ±15 cents, amber up to ±35 with an arrow telling you which way to go, red beyond), a 5-second pitch graph, and a ring that fills while you hold the note in tune for 1.2 s.

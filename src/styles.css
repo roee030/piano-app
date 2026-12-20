@@ -432,3 +432,13 @@ input[type='checkbox'] { accent-color: var(--accent); width: 16px; height: 16px;
 .note-lane { width: 100%; height: 300px; display: block; background: var(--surface); border-top: 1px solid var(--border); }
 .songs-stage .piano { margin: 0; }
 .duet-transport { border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; flex-wrap: wrap; }
+
+/* Chord Explorer */
+.chords-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .chords-grid { grid-template-columns: 1fr; } }
+.chord-card { min-height: 260px; align-content: start; }
+.chord-symbol { font-family: var(--font-display); font-size: 72px; line-height: 1; letter-spacing: -0.02em; }
+.chord-name { font-size: 18px; font-weight: 600; }
+.key.upcoming.black::after { content: ''; position: absolute; left: 50%; bottom: 14px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: color-mix(in srgb, var(--hand-r) 80%, white); }
+.chord-badge { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.chord-badge b { font-family: var(--font-display); font-size: 17px; color: var(--text); font-weight: 600; }

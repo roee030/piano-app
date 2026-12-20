@@ -42,6 +42,7 @@ src/
   audio/                     metronome (WebAudio)
   lib/
     audio/                   pitchMath, YIN pitchDetector (+ smoothing, mic capture), vocalTrainer, shared PianoSynth
+    music/                   chordDetector (chord and interval names from held keys; a pattern table, no model)
     midi/                    midiParser (@tonejs/midi), starterSongs, duetEngine (Wait-For-Me), useWebMidi hook
 server/guard.ts              same-origin, host and rate checks shared by the endpoints
 server/youtube.ts            YouTube endpoint (yt-dlp + ffmpeg)
